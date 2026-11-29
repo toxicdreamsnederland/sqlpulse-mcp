@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "mcp": "node ./bin/sqlpulse.mjs mcp",
-    "test": "node --test ./tests/sqlpulse.test.mjs"
+    "test": "node --test ./tests/sqlpulse.test.mjs ./tests/upgrade-gate-v003.test.mjs"
   },
   "keywords": [
     "mcp",
