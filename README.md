@@ -1,5 +1,7 @@
 # SQLPulse MCP — Zero-LLM SQL Schema & Query Performance MCP Server
 
+[![toxicdreamsnederland/sqlpulse-mcp MCP server](https://glama.ai/mcp/servers/toxicdreamsnederland/sqlpulse-mcp/badges/score.svg)](https://glama.ai/mcp/servers/toxicdreamsnederland/sqlpulse-mcp)
+
 [![Website](https://img.shields.io/badge/Website-sqlpulse.dynonode.com-10b981)](https://sqlpulse.dynonode.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669.svg)](./LICENSE)
 
