@@ -1,23 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.toxicdreamsnederland/sqlpulse-mcp",
-  "title": "SQLPulse MCP",
-  "description": "Zero-LLM SQL Schema X-Ray, deterministic EXPLAIN index advisor, pre-flight migration lock gate & auto-PII masking MCP server for PostgreSQL, MySQL 8+ and SQLite.",
+  "title": "SQLPulse PostgreSQL Slow-Query & Lock Diagnostics MCP",
+  "description": "PostgreSQL pg_stat_statements, missing FK index, lock-tree & bloat remediation advisor over Streamab",
   "websiteUrl": "https://sqlpulse.dynonode.com",
   "repository": {
     "url": "https://github.com/toxicdreamsnederland/sqlpulse-mcp",
     "source": "github"
   },
-  "version": "1.0.0",
-  "packages": [
+  "version": "6.0.0",
+  "remotes": [
     {
-      "registryType": "npm",
-      "identifier": "github:toxicdreamsnederland/sqlpulse-mcp",
-      "version": "1.0.0",
-      "runtimeHint": "npx",
-      "transport": {
-        "type": "stdio"
-      }
+      "type": "streamable-http",
+      "url": "https://pay.dynonode.com/mcp"
     }
   ]
 }
