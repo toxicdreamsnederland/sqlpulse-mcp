@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       job_type:
-        description: "sanctum_audit | playwright_scrape | ffmpeg_render | static_site_build | node_script"
+        description: "sanctum_audit | playwright_scrape | ffmpeg_render | static_site_build | node_script | python_heavy"
         required: true
         type: choice
         default: "node_script"
@@ -18,6 +18,7 @@ on:
           - ffmpeg_render
           - static_site_build
           - node_script
+          - python_heavy
       payload_b64:
         description: "Base64 JSON payload"
         required: false
@@ -42,6 +43,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Setup Python 3.12
+        if: ${{ inputs.job_type == 'python_heavy' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install FFmpeg
         if: ${{ inputs.job_type == 'ffmpeg_render' }}
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -59,24 +66,73 @@ jobs:
           mkdir -p ./superos_out
           node - <<'NODE'
           const fs = require('fs');
-          const { execSync } = require('child_process');
-          const jobId = process.env.JOB_ID;
-          const jobType = process.env.JOB_TYPE;
-          const payload = JSON.parse(Buffer.from(process.env.PAYLOAD_B64 || 'e30=', 'base64').toString('utf8'));
-          const result = { ok: true, jobId, jobType, finishedAt: new Date().toISOString(), costEur: 0 };
-          if (jobType === 'node_script' && payload.code) {
-            fs.writeFileSync('/tmp/job.mjs', String(payload.code), 'utf8');
-            result.stdout = execSync('node /tmp/job.mjs', { encoding: 'utf8', timeout: 300000 });
-          } else if (jobType === 'ffmpeg_render' && payload.ffmpegArgs) {
-            result.stdout = execSync(`ffmpeg -y ${String(payload.ffmpegArgs)}`, { encoding: 'utf8', timeout: 600000 });
-          } else if (jobType === 'static_site_build' && payload.buildCmd) {
-            result.stdout = execSync(String(payload.buildCmd), { encoding: 'utf8', timeout: 300000 });
-          } else if (jobType === 'sanctum_audit' && payload.auditCmd) {
-            result.stdout = execSync(String(payload.auditCmd), { encoding: 'utf8', timeout: 300000 });
-          } else {
-            result.payloadEcho = payload;
+          const { execSync, execFileSync } = require('child_process');
+
+          async function auditUrls(urls) {
+            return Promise.all((urls || []).map(async (url) => {
+              const t0 = Date.now();
+              try {
+                const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(12000) });
+                const ms = Date.now() - t0;
+                const html = await res.text();
+                return {
+                  url,
+                  status: res.status,
+                  ok: res.ok,
+                  ms,
+                  hasTitle: /<title[^>]*>[^<]{2,}<\/title>/i.test(html),
+                  hasViewport: /<meta[^>]+name=["']viewport["']/i.test(html),
+                  hasCheckoutCta: /(buy\.stripe\.com|pay\.dynonode\.com|\/checkout|data-checkout|stripe)/i.test(html),
+                  hasLegalFooter: /(privacy|voorwaarden|terms|herroep|refund)/i.test(html)
+                };
+              } catch (e) {
+                return { url, status: 0, ok: false, ms: Date.now() - t0, error: e.message };
+              }
+            }));
           }
-          fs.writeFileSync(`./superos_out/${jobId}_result.json`, JSON.stringify(result, null, 2));
+
+          (async () => {
+            const jobId = process.env.JOB_ID;
+            const jobType = process.env.JOB_TYPE;
+            const payload = JSON.parse(Buffer.from(process.env.PAYLOAD_B64 || 'e30=', 'base64').toString('utf8'));
+            const result = { ok: true, workerVersion: '2.0', jobId, jobType, finishedAt: new Date().toISOString(), costEur: 0 };
+
+            if (jobType === 'node_script' && payload.code) {
+              fs.writeFileSync('/tmp/job.mjs', String(payload.code), 'utf8');
+              result.stdout = execSync('node /tmp/job.mjs', { encoding: 'utf8', timeout: 300000 });
+            } else if (jobType === 'python_heavy' && payload.code) {
+              if (Array.isArray(payload.pipPackages) && payload.pipPackages.length > 0) {
+                execFileSync('python3', ['-m', 'pip', 'install', '--quiet', ...payload.pipPackages.map(String)], {
+                  encoding: 'utf8',
+                  timeout: 300000
+                });
+              }
+              fs.writeFileSync('/tmp/heavy_job.py', String(payload.code), 'utf8');
+              result.stdout = execSync('python3 /tmp/heavy_job.py', { encoding: 'utf8', timeout: 900000 });
+            } else if (jobType === 'ffmpeg_render' && payload.ffmpegArgs) {
+              result.stdout = execSync(`ffmpeg -y ${String(payload.ffmpegArgs)}`, { encoding: 'utf8', timeout: 600000 });
+            } else if (jobType === 'static_site_build' && payload.buildCmd) {
+              result.stdout = execSync(String(payload.buildCmd), { encoding: 'utf8', timeout: 300000 });
+            } else if (jobType === 'sanctum_audit') {
+              if (Array.isArray(payload.urls) && payload.urls.length > 0) {
+                const auditTable = await auditUrls(payload.urls);
+                result.total = auditTable.length;
+                result.healthy = auditTable.filter(r => r.ok).length;
+                result.auditTable = auditTable;
+              }
+              if (payload.auditCmd) {
+                result.stdout = execSync(String(payload.auditCmd), { encoding: 'utf8', timeout: 300000 });
+              }
+            } else {
+              result.payloadEcho = payload;
+            }
+
+            fs.writeFileSync(`./superos_out/${jobId}_result.json`, JSON.stringify(result, null, 2));
+            console.log(JSON.stringify({ ok: result.ok, jobId, jobType, total: result.total || null, healthy: result.healthy || null }));
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
           NODE
 
       - name: Upload Result Artifact
