@@ -55,7 +55,7 @@ jobs:
 
       - name: Install Playwright Chromium
         if: ${{ inputs.job_type == 'playwright_scrape' }}
-        run: npx -y playwright@latest install chromium
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
 
       - name: Execute Super OS Job
         env:
@@ -95,7 +95,7 @@ jobs:
             const jobId = process.env.JOB_ID;
             const jobType = process.env.JOB_TYPE;
             const payload = JSON.parse(Buffer.from(process.env.PAYLOAD_B64 || 'e30=', 'base64').toString('utf8'));
-            const result = { ok: true, workerVersion: '2.0', jobId, jobType, finishedAt: new Date().toISOString(), costEur: 0 };
+            const result = { ok: true, workerVersion: '3.0', jobId, jobType, finishedAt: new Date().toISOString(), costEur: 0 };
 
             if (jobType === 'node_script' && payload.code) {
               fs.writeFileSync('/tmp/job.mjs', String(payload.code), 'utf8');
@@ -123,6 +123,53 @@ jobs:
               if (payload.auditCmd) {
                 result.stdout = execSync(String(payload.auditCmd), { encoding: 'utf8', timeout: 300000 });
               }
+            } else if (jobType === 'playwright_scrape') {
+              const { chromium } = require('/tmp/pw/node_modules/playwright');
+              const targets = (Array.isArray(payload.urls) ? payload.urls : [payload.url]).filter(Boolean).slice(0, 8);
+              const browser = await chromium.launch({ headless: true });
+              const pagesOut = [];
+              try {
+                for (let idx = 0; idx < targets.length; idx++) {
+                  const targetUrl = String(targets[idx]);
+                  const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+                  const dPage = await desktopCtx.newPage();
+                  const dRes = await dPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
+                  const dData = await dPage.evaluate(() => ({
+                    title: document.title || '',
+                    h1: document.querySelector('h1')?.innerText?.trim() || '',
+                    textSample: (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 600)
+                  })).catch(() => ({ title: '', h1: '', textSample: '' }));
+                  if (payload.screenshots === true) {
+                    await dPage.screenshot({ path: `./superos_out/${jobId}_desktop_${idx}.png`, fullPage: false }).catch(() => {});
+                  }
+                  await desktopCtx.close();
+
+                  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+                  const mPage = await mobileCtx.newPage();
+                  await mPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
+                  const mobileOverflowPx = await mPage.evaluate(() =>
+                    Math.max(0, document.documentElement.scrollWidth - window.innerWidth)
+                  ).catch(() => null);
+                  if (payload.screenshots === true) {
+                    await mPage.screenshot({ path: `./superos_out/${jobId}_mobile_${idx}.png`, fullPage: false }).catch(() => {});
+                  }
+                  await mobileCtx.close();
+
+                  pagesOut.push({
+                    url: targetUrl,
+                    status: dRes ? dRes.status() : 0,
+                    title: dData.title,
+                    h1: dData.h1,
+                    mobileOverflowPx,
+                    textSample: dData.textSample
+                  });
+                }
+              } finally {
+                await browser.close();
+              }
+              result.pages = pagesOut;
+              result.total = pagesOut.length;
+              result.healthy = pagesOut.filter(p => p.status >= 200 && p.status < 400).length;
             } else {
               result.payloadEcho = payload;
             }
