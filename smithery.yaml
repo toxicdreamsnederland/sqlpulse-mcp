@@ -1,0 +1,12 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+runtime: "typescript"
+startCommand:
+  type: "http"
+  url: "https://sqlpulse.dynonode.com/mcp"
+  configSchema:
+    type: "object"
+    properties:
+      licenseKey:
+        type: "string"
+        description: "Optional offline Ed25519 SQLPulse Pro license key (community tools require no key)."
+    required: []
