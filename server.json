@@ -1,18 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.toxicdreamsnederland/sqlpulse-mcp",
-  "title": "SQLPulse PostgreSQL Slow-Query & Lock Diagnostics MCP",
-  "description": "PostgreSQL pg_stat_statements, missing FK index, lock-tree & bloat remediation advisor over Streamab",
+  "title": "SQLPulse PostgreSQL EXPLAIN, Schema & Migration MCP",
+  "description": "Deterministic PostgreSQL EXPLAIN plan analyzer, schema health auditor & DDL migration linter.",
   "websiteUrl": "https://sqlpulse.dynonode.com",
   "repository": {
     "url": "https://github.com/toxicdreamsnederland/sqlpulse-mcp",
     "source": "github"
   },
-  "version": "6.0.0",
+  "version": "6.1.0",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://pay.dynonode.com/mcp"
+      "url": "https://sqlpulse.dynonode.com/mcp"
     }
   ]
 }
