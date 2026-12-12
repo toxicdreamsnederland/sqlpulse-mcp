@@ -1,6 +1,6 @@
 {
   "name": "sqlpulse-mcp",
-  "version": "1.0.0",
+  "version": "6.1.0",
   "description": "Zero-LLM SQL Schema X-Ray, Deterministic EXPLAIN Performance Advisor, Migration Lock Gate & Auto-PII Masking MCP Server for Cursor, Windsurf & Antigravity (PostgreSQL, MySQL & SQLite).",
   "type": "module",
   "license": "MIT",
